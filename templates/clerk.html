@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Clerk Master Operational Console — Court 01</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: radial-gradient(circle at 50% 15%, #161209 0%, #030304 65%);
+            background-color: #030304;
+        }
+        .font-serif-legal { font-family: 'Cinzel', serif; }
+        .font-mono-data { font-family: 'JetBrains Mono', monospace; }
+        .color-gold { color: #d4af37; }
+        
+        /* STATE CARD THEMES */
+        .card-active { background-color: rgba(22, 18, 9, 0.9); border: 1px solid #d4af37; box-shadow: 0 0 15px rgba(212, 175, 55, 0.2); }
+        .card-upcoming { background-color: rgba(9, 13, 25, 0.6); border: 1px solid #3b82f6; }
+        .card-passed { background-color: rgba(23, 7, 10, 0.6); border: 1px solid #ef4444; }
+        .card-completed { background-color: rgba(6, 17, 10, 0.5); border: 1px solid #10b981; }
+        .card-queued { background-color: rgba(12, 12, 12, 0.8); border: 1px solid #2a2a2a; }
+        
+        /* FULL CARD GRAB MECHANICS */
+        .card-wrap { cursor: grab; transition: box-shadow 0.2s ease; }
+        .card-wrap:active { cursor: grabbing; }
+        .sortable-ghost { opacity: 0.3; background-color: #d4af37; border: 2px dashed #d4af37; }
+        
+        .edit-input { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; color: #ffffff; width: 100%; transition: all 0.15s ease; cursor: text; }
+        .edit-input:focus { background: #000000; border-color: #d4af37; outline: none; }
+
+        #bench-dropzone.drop-active { background-color: rgba(212, 175, 55, 0.1); border-color: #d4af37; border-style: dashed; }
+    </style>
+</head>
+<body class="text-slate-200 h-screen p-5 flex flex-col overflow-hidden">
+
+    <!-- MASTER HEADER -->
+    <header class="flex justify-between items-center border-b border-zinc-800/80 pb-3 mb-4 shrink-0">
+        <div>
+            <span class="text-[10px] font-mono-data color-gold uppercase tracking-widest block font-bold">ADMINISTRATIVE MASTER BOARD</span>
+            <h1 class="text-xl font-bold font-serif-legal text-zinc-100 tracking-wide mt-1">COURTROOM OPERATIONAL DESK</h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <button onclick="masterAutoAdvance()" class="px-5 py-2.5 bg-[#d4af37] text-black font-extrabold rounded-lg shadow-[0_0_15px_rgba(212,175,55,0.3)] hover:bg-[#ebd475] transition cursor-pointer flex items-center gap-2">
+                <span>⚡</span> CONCLUDE & CALL NEXT
+            </button>
+            <div class="bg-black/60 px-4 py-2.5 rounded-lg border border-zinc-800 text-xs font-mono-data color-gold font-bold flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> SYSTEM SYNCED
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 min-h-0 flex flex-col gap-5">
+        <!-- TOP ROW: DROPZONE & AUTOMATION TOOLS -->
+        <div class="grid grid-cols-12 gap-5 shrink-0">
+            <!-- LIVE DROPZONE -->
+            <section class="col-span-7 bg-black/40 border border-zinc-800 rounded-xl p-4 relative overflow-hidden flex flex-col">
+                <div class="absolute top-0 left-0 w-1 h-full bg-[#d4af37]"></div>
+                <div class="flex justify-between items-center mb-2">
+                    <div>
+                        <h2 class="text-xs font-bold color-gold font-mono-data uppercase tracking-wider">LIVE BENCH DROPZONE</h2>
+                        <p class="text-[9px] text-zinc-400 mt-0.5">Drag any case file here to instantly push it live to the Judge and TV.</p>
+                    </div>
+                </div>
+                <div id="bench-dropzone" class="flex-1 min-h-[85px] border-2 border-transparent rounded-lg transition-all duration-200 flex flex-col gap-2 p-2 bg-[#050505]"></div>
+            </section>
+
+            <!-- SPEED TOOLS -->
+            <section class="col-span-5 bg-black/40 border border-zinc-800 rounded-xl p-4 flex flex-col justify-center">
+                <h2 class="text-xs font-bold text-zinc-400 font-mono-data uppercase tracking-wider mb-3">HIGH-SPEED NAVIGATION</h2>
+                
+                <div class="space-y-3">
+                    <!-- Quick Jump -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-zinc-500 font-bold uppercase w-12">JUMP:</span>
+                        <input type="number" id="jump-input" placeholder="Item #" class="w-20 bg-black border border-zinc-700 rounded px-2 py-1.5 text-white text-xs font-mono-data focus:border-[#d4af37] outline-none">
+                        <button onclick="jumpToItem()" class="px-3 py-1.5 bg-zinc-800 text-white font-bold rounded text-xs hover:bg-zinc-700 cursor-pointer">Scroll To Case</button>
+                    </div>
+                    
+                    <!-- Instant Swap -->
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-zinc-500 font-bold uppercase w-12">SWAP:</span>
+                        <input type="number" id="swap-a" placeholder="No." class="w-14 bg-black border border-zinc-700 rounded px-2 py-1.5 text-white text-xs font-mono-data focus:border-[#d4af37] outline-none text-center">
+                        <span class="text-zinc-500 font-bold">⇌</span>
+                        <input type="number" id="swap-b" placeholder="No." class="w-14 bg-black border border-zinc-700 rounded px-2 py-1.5 text-white text-xs font-mono-data focus:border-[#d4af37] outline-none text-center">
+                        <button onclick="swapItems()" class="px-3 py-1.5 bg-zinc-900 text-[#d4af37] border border-[#d4af37]/40 font-bold rounded text-xs hover:bg-zinc-800 cursor-pointer">Interchange</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- BOTTOM ROW: TWO COLUMNS -->
+        <div class="grid grid-cols-12 gap-5 flex-1 min-h-0">
+            <!-- PENDING QUEUE -->
+            <section class="col-span-7 bg-black/20 border border-zinc-900 rounded-xl p-4 flex flex-col min-h-0">
+                <div class="border-b border-zinc-900 pb-2 mb-3 flex justify-between items-end shrink-0">
+                    <div>
+                        <h2 class="text-xs font-bold text-zinc-400 uppercase tracking-wider">PENDING & ACTIVE CAUSELIST</h2>
+                        <p class="text-[9px] text-zinc-500 mt-0.5">Hover anywhere on card to drag. Click text to edit.</p>
+                    </div>
+                </div>
+                <div id="pending-list" class="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar pb-10"></div>
+            </section>
+
+            <!-- COMPLETED GRAVEYARD -->
+            <section class="col-span-5 bg-black/20 border border-zinc-900 rounded-xl p-4 flex flex-col min-h-0">
+                <div class="border-b border-zinc-900 pb-2 mb-3 shrink-0">
+                    <h2 class="text-xs font-bold text-emerald-500/70 uppercase tracking-wider">CONCLUDED CASES</h2>
+                    <p class="text-[9px] text-zinc-500 mt-0.5">Finished matters. Drag to dropzone or click recall to reopen.</p>
+                </div>
+                <div id="completed-list" class="flex-1 overflow-y-auto space-y-2 pr-2 custom-scrollbar pb-10"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        const courtNo = "01";
+        const apiKey = "changeme";
+        let sortPendingList = null;
+        let sortCompletedList = null;
+        let sortDropzone = null;
+
+        async function masterAutoAdvance() {
+            await fetch(`/api/queue/auto-advance/${courtNo}`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+            syncClerkDeck();
+        }
+
+        async function mutateState(id, target) {
+            await fetch(`/api/queue/status/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey }, body: JSON.stringify({ status: target }) });
+            syncClerkDeck();
+        }
+
+        async function saveInlineEdit(inputElement) {
+            const id = inputElement.getAttribute('data-field-id');
+            const field = inputElement.getAttribute('data-field-name');
+            const value = inputElement.value;
+            const payload = {};
+            if (field === 'case_no') { payload["case_no"] = value.split(' ')[1] || value; } else { payload[field] = value; }
+            await fetch(`/api/queue/edit/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey }, body: JSON.stringify(payload) });
+            syncClerkDeck();
+        }
+
+        // Quick Jump Logic
+        function jumpToItem() {
+            const no = document.getElementById('jump-input').value;
+            if(!no) return;
+            const target = document.getElementById(`card-item-${no}`);
+            if(target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.style.boxShadow = "0 0 20px #d4af37";
+                target.style.border = "1px solid #d4af37";
+                setTimeout(() => { target.style.boxShadow = ""; target.style.border = ""; }, 2000);
+            }
+        }
+
+        // Instant Swap Logic
+        async function swapItems() {
+            const a = document.getElementById('swap-a').value;
+            const b = document.getElementById('swap-b').value;
+            if(!a || !b || a===b) return;
+            
+            await fetch(`/api/queue/swap/${courtNo}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+                body: JSON.stringify({ a: a, b: b })
+            });
+            document.getElementById('swap-a').value = '';
+            document.getElementById('swap-b').value = '';
+            syncClerkDeck();
+        }
+
+        function buildCaseCardHTML(item, stateLabel, badgeColor, actionButtons) {
+            return `
+                <div class="flex-1 pr-3 space-y-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono-data color-gold font-bold text-sm">ITEM #${String(item.item_no).padStart(2,'0')}</span>
+                        <span class="text-[9px] font-mono-data tracking-wider uppercase bg-black ${badgeColor} px-2 py-0.5 rounded border border-zinc-800">${stateLabel}</span>
+                    </div>
+                    <input type="text" value="${item.case_type} ${item.case_no}/${item.case_year}" data-field-id="${item.id}" data-field-name="case_no" onblur="saveInlineEdit(this)" class="edit-input font-mono-data font-bold text-white text-sm w-full truncate">
+                    <div class="grid grid-cols-2 gap-3 text-xs text-zinc-400 mt-1">
+                        <input type="text" value="${item.petitioner}" data-field-id="${item.id}" data-field-name="petitioner" onblur="saveInlineEdit(this)" class="edit-input truncate">
+                        <input type="text" value="${item.respondent}" data-field-id="${item.id}" data-field-name="respondent" onblur="saveInlineEdit(this)" class="edit-input truncate">
+                    </div>
+                </div>
+                <div class="shrink-0 flex flex-col justify-center">
+                    ${actionButtons}
+                </div>
+            `;
+        }
+
+        async function syncClerkDeck() {
+            try {
+                const resActive = await fetch(`/api/mainframe/ongoing/${courtNo}`);
+                const resPipe = await fetch(`/api/mainframe/pipeline/${courtNo}`);
+                if(!resActive.ok || !resPipe.ok) return;
+
+                const act = await resActive.json();
+                const pipe = await resPipe.json();
+                const activeElement = document.activeElement ? document.activeElement.getAttribute('data-field-id') : null;
+                const isDragging = document.querySelector('.sortable-chosen');
+
+                if (!activeElement && !isDragging) {
+                    const dropzone = document.getElementById('bench-dropzone');
+                    const pendingList = document.getElementById('pending-list');
+                    const completedList = document.getElementById('completed-list');
+                    
+                    // Render Active Dropzone
+                    dropzone.innerHTML = '';
+                    if (act.active) {
+                        const div = document.createElement('div');
+                        div.className = `p-3 rounded-lg flex items-center justify-between text-xs card-active card-wrap`;
+                        div.setAttribute('data-id', act.active.id);
+                        div.innerHTML = buildCaseCardHTML(act.active, 'LIVE NOW ON BENCH', 'text-[#d4af37]', `<button onclick="mutateState(${act.active.id}, 'PASSED_OVER')" class="px-4 py-2 bg-red-950/40 text-red-400 border border-red-900/40 rounded font-bold cursor-pointer hover:bg-red-900/60">Pass Over</button>`);
+                        dropzone.appendChild(div);
+                    } else {
+                        dropzone.innerHTML = `<div class="w-full h-full flex items-center justify-center text-zinc-600 font-mono-data text-xs italic border-2 border-dashed border-zinc-800 rounded">Bench is vacant. Drag a case here or click 'Kickstart' to begin.</div>`;
+                    }
+
+                    // Prepare Lists
+                    pendingList.innerHTML = '';
+                    completedList.innerHTML = '';
+
+                    const pendingItems = [...pipe.queue, ...pipe.passover];
+                    pendingItems.sort((a,b) => a.item_no - b.item_no);
+                    const completedItems = [...pipe.completed];
+                    completedItems.sort((a,b) => a.item_no - b.item_no);
+
+                    // Render Pending Column
+                    pendingItems.forEach(item => {
+                        let style = "card-queued";
+                        let stateLabel = "QUEUED";
+                        let badgeColor = "text-zinc-400";
+                        if (pipe.next_up && pipe.next_up.id === item.id) { style = "card-upcoming"; stateLabel = "NEXT UP"; badgeColor = "text-blue-400"; }
+                        else if (pipe.passover.some(x => x.id === item.id)) { style = "card-passed"; stateLabel = "PASSED OVER"; badgeColor = "text-red-400"; }
+
+                        const div = document.createElement('div');
+                        div.id = `card-item-${item.item_no}`;
+                        div.className = `p-3 rounded-lg flex items-center justify-between text-xs card-wrap ${style}`;
+                        div.setAttribute('data-id', item.id);
+                        div.innerHTML = buildCaseCardHTML(item, stateLabel, badgeColor, `<button onclick="mutateState(${item.id}, 'ACTIVE')" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white font-bold rounded cursor-pointer">Push Live</button>`);
+                        pendingList.appendChild(div);
+                    });
+
+                    // Render Completed Column
+                    completedItems.forEach(item => {
+                        const div = document.createElement('div');
+                        div.id = `card-item-${item.item_no}`;
+                        div.className = `p-3 rounded-lg flex items-center justify-between text-xs card-wrap card-completed`;
+                        div.setAttribute('data-id', item.id);
+                        div.innerHTML = buildCaseCardHTML(item, "CONCLUDED", "text-emerald-400", `<button onclick="mutateState(${item.id}, 'ACTIVE')" class="px-3 py-2 bg-zinc-900 text-[#d4af37] border border-[#d4af37]/40 font-bold rounded hover:bg-zinc-800 cursor-pointer">Recall Case</button>`);
+                        completedList.appendChild(div);
+                    });
+
+                    initDragAndDrop();
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function initDragAndDrop() {
+            const listEl = document.getElementById('pending-list');
+            const compEl = document.getElementById('completed-list');
+            const dropzoneEl = document.getElementById('bench-dropzone');
+
+            const sharedOptions = {
+                group: { name: 'shared', pull: 'clone', put: false },
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                filter: 'input, button', // Prevents inputs/buttons from triggering the drag
+                preventOnFilter: false,  // Allows you to actually click into the input to type
+            };
+
+            if (sortPendingList) sortPendingList.destroy();
+            sortPendingList = new Sortable(listEl, {
+                ...sharedOptions,
+                onEnd: async function (evt) {
+                    if (evt.to.id === 'pending-list') {
+                        const orderIds = Array.from(listEl.children).map(child => parseInt(child.getAttribute('data-id'))).filter(id => !isNaN(id));
+                        await fetch('/api/queue/reorder', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey }, body: JSON.stringify({ court_no: courtNo, date: new Date().toISOString().split('T')[0], order: orderIds }) });
+                        syncClerkDeck();
+                    }
+                }
+            });
+
+            if (sortCompletedList) sortCompletedList.destroy();
+            sortCompletedList = new Sortable(compEl, { ...sharedOptions });
+
+            if (sortDropzone) sortDropzone.destroy();
+            sortDropzone = new Sortable(dropzoneEl, {
+                group: { name: 'shared', pull: false, put: true },
+                ghostClass: 'hidden', 
+                onAdd: async function (evt) {
+                    const itemId = evt.item.getAttribute('data-id');
+                    evt.item.remove();
+                    await mutateState(itemId, 'ACTIVE');
+                }
+            });
+        }
+
+        setInterval(syncClerkDeck, 1000);
+        syncClerkDeck();
+    </script>
+</body>
+</html>

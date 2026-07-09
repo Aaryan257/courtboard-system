@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>High Court Live Display Signage — Court 01</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;950&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background: radial-gradient(circle at 50% 15%, #161209 0%, #030304 65%);
+            background-color: #030304;
+        }
+        .font-serif-legal { font-family: 'Cinzel', serif; }
+        .font-mono-data { font-family: 'JetBrains Mono', monospace; }
+        .color-gold { color: #d4af37; }
+        
+        .row-active { background-color: rgba(22, 18, 9, 0.6); border: 1px solid #d4af37 !important; box-shadow: 0 0 20px rgba(212,175,55,0.1); }
+        .row-passed { background-color: rgba(23, 7, 10, 0.5); border: 1px solid #ef4444 !important; }
+        .row-upcoming { background-color: rgba(9, 13, 25, 0.5); border: 1px solid #3b82f6 !important; }
+        .row-completed { background-color: rgba(6, 17, 10, 0.3); border: 1px solid #10b981 !important; opacity: 0.6; }
+        .row-queued { background-color: rgba(12, 12, 12, 0.5); border: 1px solid #1c1c1c; }
+    </style>
+</head>
+<body class="text-slate-200 h-screen p-8 flex flex-col justify-between overflow-hidden select-none">
+
+    <header class="flex justify-between items-start border-b border-zinc-800 pb-3">
+        <div class="flex items-baseline gap-4">
+            <h1 class="text-3xl font-black font-serif-legal color-gold tracking-wider">COURT ROOM <span id="hdr-court-no">--</span></h1>
+            <p id="hdr-court-name" class="text-xs font-mono-data font-bold text-zinc-400 uppercase tracking-widest">LOADING CAUSELIST MATRIX FEED...</p>
+        </div>
+        <div class="text-center max-w-xl">
+            <span class="text-[9px] font-mono-data text-zinc-500 uppercase tracking-widest block mb-0.5 font-bold">BENCH CORAM LINEUP</span>
+            <div id="hdr-judges" class="text-xs font-bold font-serif-legal text-white tracking-wide uppercase leading-relaxed">LOADING BENCH...</div>
+        </div>
+        <div class="text-right">
+            <div id="hdr-clock" class="text-3xl font-bold font-mono-data text-white leading-none">00:00:00</div>
+            <div id="hdr-date" class="text-[11px] font-semibold text-zinc-400 mt-1">...</div>
+        </div>
+    </header>
+
+    <main class="grid grid-cols-12 gap-6 flex-1 my-5 min-h-0 items-stretch">
+        <div class="col-span-7 flex flex-col justify-between gap-5 min-h-0">
+            <div id="panel-active-frame" class="flex-1 border border-zinc-900 rounded-xl p-8 flex flex-col justify-center items-center relative transition-all duration-300 bg-black/20">
+                <span class="absolute top-5 left-6 text-[10px] font-mono-data text-zinc-500 tracking-widest uppercase font-bold">PROCEEDING IN PROGRESS INSIDE COURT</span>
+                <div id="panel-active-content" class="w-full text-center py-6">
+                    <p class="text-2xl font-medium text-zinc-600 italic tracking-wide font-serif-legal">Awaiting active docket call sequence</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-5 h-28 shrink-0">
+                <div class="col-span-4 border border-zinc-900 bg-black/30 rounded-xl p-4 flex flex-col justify-between">
+                    <span class="text-[9px] font-mono-data text-zinc-500 tracking-wider uppercase font-bold">PREVIOUS CONCLUDED FILE</span>
+                    <div id="pane-just-over" class="text-sm font-bold text-zinc-400 font-mono-data mt-1">—</div>
+                </div>
+                <div id="panel-next-frame" class="col-span-8 border border-zinc-900 bg-black/30 rounded-xl p-4 flex flex-col justify-between transition">
+                    <span class="text-[9px] font-mono-data color-gold tracking-wider uppercase font-bold">UPCOMING NEXT CASE EXPECTED</span>
+                    <div id="pane-next-up" class="grid grid-cols-12 gap-2 mt-1 items-end"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-span-5 bg-black/30 border border-zinc-900 rounded-xl p-5 flex flex-col min-h-0">
+            <div class="flex justify-between items-baseline border-b border-zinc-800 pb-2 mb-3 shrink-0">
+                <span class="text-[10px] font-mono-data text-zinc-400 tracking-widest uppercase font-bold">TODAY'S CAUSELIST ROSTER RUNNER</span>
+                <span id="metric-counter" class="text-[11px] font-mono-data text-zinc-500">0 done · 0 pending</span>
+            </div>
+            <div id="queue-scroll-container" class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar"></div>
+        </div>
+    </main>
+
+    <footer class="border-t border-zinc-900 pt-3 text-[10px] font-mono-data text-zinc-600 flex justify-between">
+        <span>PUBLIC DIGITAL SIGNAGE ROUTE MATRIX</span>
+    </footer>
+
+    <script>
+        const courtNo = "01";
+        
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('hdr-clock').innerText = now.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('hdr-date').innerText = now.toLocaleDateString('en-US', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+        }, 1000);
+
+        async function refreshDisplayBoardMatrix() {
+            try {
+                const rCoram = await fetch(`/api/mainframe/coram/${courtNo}`);
+                if (rCoram.ok) {
+                    const c = await rCoram.json();
+                    document.getElementById('hdr-court-no').innerText = String(c.court_no).padStart(2, '0');
+                    document.getElementById('hdr-court-name').innerText = c.court_name;
+                    document.getElementById('hdr-judges').innerHTML = c.judges.join("<br>");
+                }
+
+                const rActive = await fetch(`/api/mainframe/ongoing/${courtNo}`);
+                let runningId = null;
+                const activeFrame = document.getElementById('panel-active-frame');
+                const activeContent = document.getElementById('panel-active-content');
+
+                if (rActive.ok) {
+                    const act = await rActive.json();
+                    if (act.active) {
+                        runningId = act.active.id;
+                        activeFrame.className = "flex-1 border rounded-xl p-8 flex flex-col justify-center items-center relative transition-all duration-300 row-active";
+                        activeContent.innerHTML = `
+                            <span class="text-xs font-mono-data color-gold uppercase block tracking-widest font-bold">RUNNING MATTER ITEM NUMBER</span>
+                            <h2 class="text-6xl font-black font-mono-data text-white mt-1 mb-2">#${String(act.active.item_no).padStart(2, '0')}</h2>
+                            <h3 class="text-xl font-bold font-serif-legal text-zinc-200 mt-0.5 px-4">${act.active.case_type} ${act.active.case_no}/${act.active.case_year}</h3>
+                            <div class="mt-4 border-t border-zinc-900 pt-3 max-w-2xl mx-auto w-full">
+                                <p class="text-xl font-extrabold text-white tracking-tight leading-snug">${act.active.petitioner} <span class="text-sm font-normal text-zinc-500 font-serif-legal block my-0.5">versus</span> ${act.active.respondent}</p>
+                            </div>
+                        `;
+                    } else {
+                        activeFrame.className = "flex-1 border border-zinc-900 rounded-xl p-8 flex flex-col justify-center items-center relative transition-all duration-300 bg-black/20";
+                        activeContent.innerHTML = `<p class="text-xl font-medium text-zinc-600 italic tracking-wide font-serif-legal">Awaiting active docket call sequence</p>`;
+                    }
+                }
+
+                const rPipe = await fetch(`/api/mainframe/pipeline/${courtNo}`);
+                if (rPipe.ok) {
+                    const p = await rPipe.json();
+                    const totalRemaining = p.queue.length + (p.next_up && p.next_up.status === 'UPCOMING' ? 1 : 0);
+                    document.getElementById('metric-counter').innerText = `${p.completed.length} concluded · ${totalRemaining} pending`;
+
+                    const paneOver = document.getElementById('pane-just-over');
+                    if (p.completed && p.completed.length > 0) {
+                        const lastItem = p.completed[p.completed.length - 1];
+                        paneOver.innerHTML = `<div class="text-zinc-300 font-extrabold font-mono-data text-sm">ITEM #${String(lastItem.item_no).padStart(2, '0')}</div><div class="text-[10px] text-zinc-500 font-mono-data truncate">${lastItem.case_type} ${lastItem.case_no}</div>`;
+                    } else { paneOver.innerHTML = `—`; }
+
+                    const paneNextUp = document.getElementById('pane-next-up');
+                    if (p.next_up && p.next_up.id !== runningId) {
+                        paneNextUp.innerHTML = `<div class="col-span-9"><h4 class="text-sm font-bold text-white font-mono-data">${p.next_up.case_type} ${p.next_up.case_no}</h4><p class="text-[10px] text-zinc-400 truncate">${p.next_up.petitioner} vs ${p.next_up.respondent}</p></div>`;
+                    } else { paneNextUp.innerHTML = `<div class="text-xs text-zinc-600 italic font-mono-data p-2">Roster loop vacant</div>`; }
+
+                    const scrollTrack = document.getElementById('queue-scroll-container');
+                    scrollTrack.innerHTML = '';
+                    
+                    const totalRosterLayout = [...p.queue, ...p.passover, ...p.completed];
+                    totalRosterLayout.sort((a,b) => a.item_no - b.item_no);
+
+                    totalRosterLayout.forEach(item => {
+                        let dynamicFrameRule = "row-queued";
+                        let badgeLayout = `<span class="text-[9px] text-zinc-500 bg-black border border-zinc-800 px-2 py-0.5 rounded font-mono-data uppercase">PENDING</span>`;
+
+                        if (runningId === item.id) {
+                            dynamicFrameRule = "row-active text-white";
+                            badgeLayout = `<span class="text-[9px] text-[#d4af37] font-bold tracking-wider bg-[#d4af37]/10 border border-[#d4af37]/20 px-2 py-0.5 rounded uppercase font-mono-data animate-pulse">ONGOING</span>`;
+                        } else if (p.next_up && p.next_up.id === item.id) {
+                            dynamicFrameRule = "row-upcoming text-white";
+                            badgeLayout = `<span class="text-[9px] text-blue-400 font-bold bg-blue-950/40 border border-blue-900/30 px-2 py-0.5 rounded uppercase font-mono-data">NEXT UP</span>`;
+                        } else if (p.passover.some(x => x.id === item.id)) {
+                            dynamicFrameRule = "row-passed text-slate-200";
+                            badgeLayout = `<span class="text-[9px] text-red-400 font-bold bg-red-950/40 border border-red-900/30 px-2 py-0.5 rounded uppercase font-mono-data">PASSED OVER</span>`;
+                        } else if (p.completed.some(x => x.id === item.id)) {
+                            dynamicFrameRule = "row-completed";
+                            badgeLayout = `<span class="text-[9px] text-emerald-400 font-bold bg-emerald-950/30 border border-emerald-900/30 px-2 py-0.5 rounded uppercase font-mono-data">CONCLUDED</span>`;
+                        }
+
+                        const rowCard = document.createElement('div');
+                        rowCard.className = `p-2.5 rounded-lg border flex items-center justify-between transition duration-150 ${dynamicFrameRule}`;
+                        rowCard.innerHTML = `
+                            <div class="flex items-center gap-3 min-w-0 flex-1">
+                                <span class="font-mono-data color-gold font-extrabold text-xs w-6 shrink-0 text-center">${item.item_no}</span>
+                                <div class="min-w-0 flex-1 pr-2">
+                                    <h4 class="font-mono-data text-white font-bold text-xs tracking-wide">${item.case_type} ${item.case_no}/${item.case_year}</h4>
+                                    <p class="text-[11px] text-zinc-400 truncate mt-0.5">${item.petitioner} vs ${item.respondent}</p>
+                                </div>
+                            </div>
+                            <div class="shrink-0">${badgeLayout}</div>
+                        `;
+                        scrollTrack.appendChild(rowCard);
+                    });
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        setInterval(refreshDisplayBoardMatrix, 1000);
+        refreshDisplayBoardMatrix();
+    </script>
+</body>
+</html>
