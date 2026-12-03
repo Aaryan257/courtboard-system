@@ -1,5 +1,15 @@
 # CourtBoard — Court Display Board & Queue API
 
+## Features
+- Live "now serving" display page that refreshes every second
+- Case status lifecycle: queued, upcoming, active, completed, passed over, adjourned
+- Server-side rules, e.g. one active case per court per day
+- REST API with API-key-protected write endpoints
+- SQLite by default, MySQL/MariaDB supported
+
+## Tech stack
+Python, Flask, SQLAlchemy, HTML/CSS
+
 Appointment-style "now serving" system for courtrooms. Flask + SQLAlchemy backend,
 polled by a read-only TV display page every 1 second.
 
