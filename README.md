@@ -199,12 +199,11 @@ Includes `server_time` (clock sync), `version` (change detection), `active`,
 * Single 16:9 window, no scrolling; queue auto-paginates (page flips every 8 s).
 * Pass-over section rendered separately below the main list, oxblood-marked.
 
-## Deployment notes (your stack)
+## Deployment notes
+- Run under gunicorn in production: `gunicorn -w 2 -b 127.0.0.1:5000 app:app`
+- Works behind nginx with a plain `proxy_pass`; polling only, no WebSockets needed
+- One app instance serves all courts; each TV opens its own `/display/<court_no>` URL
 
-* Behind nginx: plain `proxy_pass` is enough — polling only, **no WebSockets**,
-  so it survives AccOPS WebVPN header stripping.
-* Run under gunicorn for production: `gunicorn -w 2 -b 127.0.0.1:5000 app:app`.
-* One app instance serves all courts; each TV just opens its own
-  `/display/<court_no>` URL.
-* Suggested next phase: Court Master control panel UI (same APIs), and a bulk
-  importer that pulls the day's causelist from JFMS.
+## Future improvements
+- Court Master control panel UI using the same APIs
+- Bulk importer for the day's cause list
